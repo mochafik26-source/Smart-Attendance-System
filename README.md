@@ -22,7 +22,7 @@ The system connects to a Next.js web application through Wi-Fi and stores attend
 
 - ESP32
 - RFID RC522 Module
-- OLED Display (I2C)
+- OLED Display (SPI)
 - RFID Cards / Tags
 - Jumper Wires
 - Breadboard / PCB
@@ -91,12 +91,16 @@ Dashboard
 
 ### OLED Display
 
-| OLED | ESP32 |
-|------|------|
-| SDA | GPIO 21 |
-| SCL | GPIO 22 |
-| VCC | 3.3V |
-| GND | GND |
+| LCD        | ESP32                                                   |
+|------------|---------------------------------------------------------|
+| RST        | GPIO 4                                                  |
+| CE         | GPIO 17                                                 |
+| DC         | GPIO 16                                                 |
+| DIN        | GPIO 23 (shared with RC522 MOSI)                        |
+| CLK        | GPIO 18 (shared with RC522 SCK)                         |
+| VCC        | 3.3V                                                    |
+| BL / LIGHT | 3.3V through a 220–330 Ω resistor (if dark, try GND)    |
+| GND        | GND                                                     |
 
 ---
 
@@ -170,7 +174,7 @@ Request Body:
 
 ---
 
-## OLED Status Messages
+## CRT Status Messages
 
 | Message | Description |
 |------|------|
@@ -194,13 +198,12 @@ Request Body:
 ---
 
 ## Screenshots
+### UI
+<img width="1307" height="1628" alt="image" src="https://github.com/user-attachments/assets/f94ad603-e00f-4cfc-bb28-6d74117bd633" />
 
-Add screenshots here:
+### Circuit
+<img width="708" height="488" alt="image" src="https://github.com/user-attachments/assets/0fe08aae-ee19-4bcb-9ab0-a2221702104c" />
 
-- Hardware setup
-- OLED display
-- Dashboard
-- Attendance logs
 
 ---
 
