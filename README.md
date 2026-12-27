@@ -3,6 +3,14 @@
 A smart attendance tracking system built using an ESP32, RFID RC522, and OLED display.  
 The system connects to a Next.js web application through Wi-Fi and stores attendance records in an SQLite database.
 
+## Screenshots
+### UI
+<img width="1307" height="1628" alt="image" src="https://github.com/user-attachments/assets/f94ad603-e00f-4cfc-bb28-6d74117bd633" />
+
+### Circuit
+<img width="708" height="488" alt="image" src="https://github.com/user-attachments/assets/0fe08aae-ee19-4bcb-9ab0-a2221702104c" />
+
+
 ---
 
 ## Features
@@ -196,13 +204,6 @@ Request Body:
 - Notifications system
 
 ---
-
-## Screenshots
-### UI
-<img width="1307" height="1628" alt="image" src="https://github.com/user-attachments/assets/f94ad603-e00f-4cfc-bb28-6d74117bd633" />
-
-### Circuit
-<img width="708" height="488" alt="image" src="https://github.com/user-attachments/assets/0fe08aae-ee19-4bcb-9ab0-a2221702104c" />
 
 
 ---
