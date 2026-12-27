@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS students (
 `);
 
 // 🔍 check if table already has data
-const count = db.prepare(`SELECT COUNT(*) as c FROM students`).get();
+const count = db.prepare(`SELECT COUNT(*) as c FROM students`).get() as { c: number };
 
 if (count.c === 0) {
   const insert = db.prepare(`

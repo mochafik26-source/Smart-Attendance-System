@@ -1,63 +1,56 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { DayPilot, DayPilotCalendar } from "@daypilot/daypilot-lite-react";
-import UpdateState from "../lib/Update.ts";
+import UpdateState from "../lib/Update";
+
+const DEFAULT_EVENTS = [
+  {
+    id: 1,
+    text: "PIE",
+    start: "2026-04-30T10:00:00",
+    end: "2026-04-30T12:00:00",
+    tags: {},
+  },
+  {
+    id: 2,
+    text: "M110",
+    start: "2026-04-30T13:00:00",
+    end: "2026-04-30T18:00:00",
+    tags: {},
+  },
+  {
+    id: 3,
+    text: "M111",
+    start: "2026-05-01T08:00:00",
+    end: "2026-05-01T12:00:00",
+    tags: {},
+  },
+];
 
 export default function Calendar() {
-  const participants = [
-    { name: "1", id: 1 },
-    { name: "2", id: 2 },
-    { name: "3", id: 3 },
-    { name: "4", id: 4 },
-  ];
-
   const passedRef = useRef<string[]>([]);
   const [calendar, setCalendar] = useState<DayPilot.Calendar>();
-
-  const [fakeTime, setFakeTime] = useState<Date>(() => {
-    const saved = localStorage.getItem("fakeTime");
-    return saved ? new Date(saved) : new Date();
-  });
-
+  const [fakeTime, setFakeTime] = useState<Date>(() => new Date());
   const [events, setEvents] = useState<any[]>([]);
-
-  const [sessionAttendance, setSessionAttendance] = useState<
-    Record<number, boolean>
-  >({});
-
   const [students, setStudents] = useState<any[]>([]);
 
-  // ----------------------------
-  // FIX: missing persistence helpers
-  // ----------------------------
-  const PROCESSED_KEY = "processed_events";
-
-  function getProcessed(): Set<number> {
-    const raw = localStorage.getItem(PROCESSED_KEY);
-    if (!raw) return new Set<number>();
-    return new Set(JSON.parse(raw));
-  }
-
-  function saveProcessed(set: Set<number>) {
-    localStorage.setItem(PROCESSED_KEY, JSON.stringify([...set]));
-  }
-
   async function loadStudents() {
-    const res = await fetch("/api/students");
-    const data = await res.json();
-    setStudents(data);
+    try {
+      const res = await fetch("/api/students", { cache: "no-store" });
+      setStudents(await res.json());
+    } catch (err) {
+      console.error("❌ load students (calendar):", err);
+    }
   }
 
   useEffect(() => {
     loadStudents();
-  }, []);
-
-  useEffect(() => {
     const saved = localStorage.getItem("fakeTime");
-    if (saved) {
-      setFakeTime(new Date(saved));
-    }
+    if (saved) setFakeTime(new Date(saved));
+
+    const savedEvents = localStorage.getItem("events");
+    setEvents(savedEvents ? JSON.parse(savedEvents) : DEFAULT_EVENTS);
   }, []);
 
   useEffect(() => {
@@ -65,64 +58,23 @@ export default function Calendar() {
   }, [fakeTime]);
 
   useEffect(() => {
-    if (!calendar || calendar.disposed()) return;
-
-    const saved = localStorage.getItem("events");
-
-    let eventsList;
-
-    if (saved) {
-      eventsList = JSON.parse(saved);
-    } else {
-      eventsList = [
-        {
-          id: 1,
-          text: "PIE",
-          start: "2026-04-30T10:00:00",
-          end: "2026-04-30T12:00:00",
-          tags: {},
-        },
-        {
-          id: 2,
-          text: "M110",
-          start: "2026-04-30T13:00:00",
-          end: "2026-04-30T18:00:00",
-          tags: {},
-        },
-        {
-          id: 3,
-          text: "M111",
-          start: "2026-05-01T08:00:00",
-          end: "2026-05-01T12:00:00",
-          tags: {},
-        },
-      ];
-    }
-
-    setEvents(eventsList);
-
+    if (!calendar) return;
     calendar.update({
       startDate: "2026-04-30",
-      events: eventsList,
+      events,
     });
-  }, [calendar]);
+  }, [calendar, events]);
 
+  // End-of-session attendance rollover
   useEffect(() => {
     const interval = setInterval(async () => {
-      if (!calendar) return;
-
-      const now = fakeTime;
-
       for (const event of events) {
         const end = new Date(event.end);
-        const isEnded = now > end;
+        if (fakeTime <= end) continue;
+        if (passedRef.current.includes(event.text)) continue;
 
-        if (isEnded) {
-          const alreadyDone = passedRef.current.includes(event.text);
-
-          if (alreadyDone) continue;
-
-          const res = await fetch("/api/students");
+        try {
+          const res = await fetch("/api/students", { cache: "no-store" });
           const dbStudents = await res.json();
 
           for (const student of dbStudents) {
@@ -134,18 +86,19 @@ export default function Calendar() {
           }
 
           passedRef.current.push(event.text);
+          loadStudents();
+        } catch (err) {
+          console.error("❌ end-of-class update:", err);
         }
       }
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [calendar, events, fakeTime]);
+  }, [events, fakeTime]);
 
   const onTimeRangeSelected = async (args: any) => {
     const modal = await DayPilot.Modal.prompt("New class:", "Class");
-
     calendar?.clearSelection();
-
     if (modal.canceled) return;
 
     const newEvent = {
@@ -158,81 +111,100 @@ export default function Calendar() {
 
     const updated = [...events, newEvent];
     setEvents(updated);
-
+    localStorage.setItem("events", JSON.stringify(updated));
     calendar?.events.add(newEvent);
-
-    setSessionAttendance({});
   };
 
   const onBeforeEventRender = (args: any) => {
     const now = new DayPilot.Date(fakeTime);
     const start = new DayPilot.Date(args.data.start);
     const end = new DayPilot.Date(args.data.end);
-
     const active = now >= start && now <= end;
 
     if (active) {
-      args.data.backColor = "#888";
-      args.data.fontColor = "#fff";
-
-      if (!args.data.text.startsWith("●")) {
+      args.data.backColor = "#7c5cff";
+      args.data.fontColor = "#ffffff";
+      args.data.borderColor = "#9d85ff";
+      if (!String(args.data.text).startsWith("●")) {
         args.data.text = `● ${args.data.text}`;
       }
     } else {
-      args.data.backColor = "#fff";
-      args.data.fontColor = "#000";
+      args.data.backColor = "#232b3d";
+      args.data.fontColor = "#d4dcf0";
+      args.data.borderColor = "rgba(255,255,255,0.12)";
+      args.data.text = String(args.data.text).replace(/^●\s*/, "");
     }
   };
 
   const [config] = useState({
-    viewType: "Week",
+    viewType: "Week" as const,
     durationBarVisible: false,
+    headerHeight: 42,
+    hourHeight: 46,
+    startHour: 7,
+    endHour: 20,
+    businessBeginsHour: 8,
+    businessEndsHour: 18,
+    showAllHours: false,
+    timeFormat: "Clock24Hours" as const,
+    eventBorderRadius: 8,
   });
 
   return (
-    <div className="p-2">
-      <div className="flex gap-2 mb-3 flex-wrap">
-        <button
-          onClick={() =>
-            setFakeTime((p) => new Date(p.getTime() + 60 * 60 * 1000))
-          }
-          className="px-3 py-1 bg-blue-500 text-white rounded"
-        >
-          +1 Hour
-        </button>
+    <section className="panel overflow-hidden">
+      <div className="panel-header flex-wrap">
+        <div>
+          <div className="panel-title">Class Schedule</div>
+          <div className="panel-subtitle">
+            Drag on the grid to add a class · Sessions automatically roll over attendance
+          </div>
+        </div>
 
-        <button
-          onClick={() => setFakeTime(new Date())}
-          className="px-3 py-1 bg-gray-700 text-white rounded"
-        >
-          Reset
-        </button>
-
-        <button
-          onClick={() => setFakeTime(new Date("2026-10-02T11:30:00"))}
-          className="px-3 py-1 bg-black text-white rounded"
-        >
-          Test Overlap
-        </button>
-
-        <button
-          onClick={() => setFakeTime(new Date("2030-01-01T10:00:00"))}
-          className="px-3 py-1 bg-purple-500 text-white rounded"
-        >
-          No Class Mode
-        </button>
-
-        <span className="text-sm text-gray-500 ml-2">
-          Fake Time: {fakeTime.toLocaleString()}
-        </span>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() =>
+              setFakeTime((p) => new Date(p.getTime() + 60 * 60 * 1000))
+            }
+            className="btn-soft px-3 py-1.5 text-xs font-medium cursor-pointer"
+          >
+            +1 Hour
+          </button>
+          <button
+            type="button"
+            onClick={() => setFakeTime(new Date())}
+            className="btn-soft px-3 py-1.5 text-xs font-medium cursor-pointer"
+          >
+            Now
+          </button>
+          <button
+            type="button"
+            onClick={() => setFakeTime(new Date("2026-10-02T11:30:00"))}
+            className="btn-soft px-3 py-1.5 text-xs font-medium cursor-pointer"
+          >
+            Test Overlap
+          </button>
+          <button
+            type="button"
+            onClick={() => setFakeTime(new Date("2030-01-01T10:00:00"))}
+            className="btn-soft px-3 py-1.5 text-xs font-medium cursor-pointer"
+          >
+            No Class
+          </button>
+          <span className="font-mono text-[11px] text-[var(--muted)] ml-1 px-2.5 py-1 rounded-lg bg-white/[0.04] border border-white/[0.06]">
+            {fakeTime.toLocaleString()}
+          </span>
+        </div>
       </div>
 
-      <DayPilotCalendar
-        {...config}
-        controlRef={setCalendar}
-        onTimeRangeSelected={onTimeRangeSelected}
-        onBeforeEventRender={onBeforeEventRender}
-      />
-    </div>
+      <div className="sa-calendar p-4 overflow-x-auto">
+        <DayPilotCalendar
+          {...config}
+          controlRef={setCalendar}
+          onTimeRangeSelected={onTimeRangeSelected}
+          onBeforeEventRender={onBeforeEventRender}
+        />
+      </div>
+    </section>
   );
 }

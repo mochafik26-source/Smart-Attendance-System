@@ -1,4 +1,4 @@
-let lastUID = null;
+let lastUID: string | null = null;
 let lastTime = 0;
 
 export async function POST(req: Request) {

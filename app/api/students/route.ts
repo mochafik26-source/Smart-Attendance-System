@@ -1,4 +1,4 @@
-import { db } from "@/app/lib/db.ts";
+import { db } from "@/app/lib/db";
 
 // GET all students
 export async function GET() {
